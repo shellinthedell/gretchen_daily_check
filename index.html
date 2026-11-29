@@ -113,6 +113,8 @@ section[data-view].on{display:block}
 .grp{background:none;border:0;margin:.2rem 0 0}.grp summary{padding:.2rem 0;font-size:.88rem;color:var(--accent);font-weight:400}.grp summary::after,.grp[open] summary::after{content:''}
 details.extra summary{justify-content:flex-start;gap:.35rem}details.extra summary::after{margin-left:auto}
 .subitems.ahead li{justify-content:space-between;border-top:1px solid var(--line);padding:.4rem 0}.subitems.ahead li > span{flex:1}
+.logt td.nw{white-space:nowrap}.logedit td{background:var(--bg)}.logedit .row{gap:.4rem;padding:.3rem 0}.logedit input,.logedit select{min-height:2.3rem;padding:.3rem .5rem;font-size:.9rem}
+.fixbox{display:inline-flex;gap:.35rem;align-items:center;flex-wrap:wrap}.fixbox input{min-height:2.1rem;padding:.2rem .4rem;color:#1F2A44;background:#fff}.longq{font-weight:600}
 .subitems{list-style:none;margin:.4rem 0 0;padding:0}.subitems li{display:flex;gap:.5rem;align-items:center;padding:.2rem 0;font-size:.93rem}.subitems li.d span{text-decoration:line-through;color:var(--muted)}
 .subitems .check{width:1.25rem;height:1.25rem}.subitems .check:checked::after{width:.32rem;height:.6rem;border-width:0 2px 2px 0}
 details.extra{background:none;border:0;border-top:1px solid var(--line);border-radius:0;margin:.6rem 0 0}details.extra summary{padding:.7rem 0;font-weight:400;font-size:.92rem;color:var(--muted)}details.extra summary b{color:var(--ink);font-weight:600}
@@ -1004,7 +1006,7 @@ function startTimer(min,w){if(S.run)finishRun(true);justDone=null;editOpen=false
 function switchCls(c){const r=S.run;if(!r||r.cls===c)return;r.total=(r.total||0)+logTime((Date.now()-r.start)/1000,r);
   r.cls=c;r.note='';r.aid=null;r.start=Date.now();save();renderAll();renderRun();const n=document.querySelector('[data-runnote]');if(n)n.focus()}
 function finishRun(silent){const r=S.run;if(!r)return;let el=(Date.now()-r.start)/1000;if(r.end)el=Math.min(el,(r.end-r.start)/1000);el=Math.min(el,6*3600);
-  const m=logTime(el,r);justDone={m,cls:r.cls,note:r.note,aid:r.aid,up:!r.end};S.run=null;editOpen=false;save();if(!silent){renderAll();renderRun()}}
+  const m=logTime(el,r);justDone={m,cls:r.cls,note:r.note,aid:r.aid,up:!r.end,logId:m?S.log[S.log.length-1].id:null,long:!r.end&&el>90*60};S.run=null;editOpen=false;save();if(!silent){renderAll();renderRun()}}
 const label=r=>esc(r.cls)+(r.note?' · '+esc(r.note):'');
 function editorHTML(r){return `<div class="runedit">${chipsHTML(r.cls,'data-runcls')}
   <input type="text" data-runnote value="${esc(r.note)}" placeholder="What are you working on? (optional)" maxlength="80" aria-label="What are you working on?">
@@ -1019,15 +1021,16 @@ function renderRun(){clearInterval(tInt);const r=S.run;const bar=$('#runBar');co
   else if(justDone){const j=justDone;const tot=j.aid?timeOn(j.aid):0;
     const msg=(j.m?'Saved '+fmtMin(j.m)+' on '+j.cls+(j.note?' ('+j.note+')':'')+'.':'Stopped. Less than a minute, so nothing was saved.')+(tot>j.m?' That’s '+fmtMin(tot)+' on this assignment so far.':'');
     $('#time').textContent=j.up?'Saved':'Done';$('#prog').style.strokeDashoffset=0;
-    $('#timerMsg').textContent=msg+(j.up?'':' You started, and that’s the hardest part.');
+    const fix=j.logId?(j.long?` <span class="longq">That\u2019s a long time. Did you forget to stop the timer?</span> <button class="linkbtn" data-fixlog="${j.logId}">Fix the time</button>`:` <button class="linkbtn" data-fixlog="${j.logId}">Fix the time</button>`):'';
+    $('#timerMsg').innerHTML=esc(msg+(j.up||j.long?'':' You started, and that’s the hardest part.'))+fix;
     $('#timerBtns').innerHTML='<button class="btn light" data-runmore>Keep going</button><button class="btn ghost" data-rundone>I’m done for now</button>';
-    bar.innerHTML=`<div class="wrap"><div class="rb"><span class="rb-dot done" aria-hidden="true"></span><span class="rb-msg">${esc(msg)}</span><button class="btn small" data-runmore>Keep going</button><button class="linkbtn" data-rundone>Close</button></div></div>`;
+    bar.innerHTML=`<div class="wrap"><div class="rb"><span class="rb-dot done" aria-hidden="true"></span><span class="rb-msg">${esc(msg)}${fix}</span><button class="btn small" data-runmore>Keep going</button><button class="linkbtn" data-rundone>Close</button></div></div>`;
     bar.hidden=onToday}
   else bar.hidden=true;
   document.body.classList.toggle('hasbar',!bar.hidden)}
 function tickRun(){const r=S.run;if(!r)return;let txt;if(!tickRun.n||Date.now()-tickRun.n>30000){tickRun.n=Date.now();renderGoals()}
   if(r.end){const left=(r.end-Date.now())/1000;const tot=(r.end-r.start)/1000+(r.total||0)*60;txt=fmtClock(left);$('#prog').style.strokeDashoffset=C*(1-Math.max(0,left)/tot);if(left<=0){finishRun(false);return}}
-  else{const el=(Date.now()-r.start)/1000+(r.total||0)*60;txt=fmtClock(el);$('#prog').style.strokeDashoffset=C*(1-(el%1500)/1500)}
+  else{const el=(Date.now()-r.start)/1000+(r.total||0)*60;txt=fmtClock(el)+(el>7200?' \u00b7 still working?':'');$('#prog').style.strokeDashoffset=C*(1-(el%1500)/1500)}
   $('#time').textContent=txt;const rb=$('#rbTime');if(rb)rb.textContent=txt+(r.end?' left':'')}
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.runnote!==undefined&&S.run){S.run.note=t.value;save();document.querySelectorAll('.runlbl,.rb-msg').forEach(x=>{x.innerHTML=label(S.run)})}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.runnote!==undefined){editOpen=false;renderRun()}});
@@ -1042,7 +1045,21 @@ document.addEventListener('click',e=>{const t=e.target;
   const w=t.closest('[data-work]');if(w){const aid=w.dataset.work;if(S.run&&S.run.aid===aid)finishRun(false);else startTimer(0,fromAid(aid))}});
 addEventListener('hashchange',renderRun);
 const timeOn=aid=>(S.log||[]).filter(x=>x.aid&&x.aid===aid).reduce((n,x)=>n+x.m,0);
-let showAllLog=false;
+let showAllLog=false,editingLog=null;
+function fixLog(id,m){const x=(S.log||[]).find(e=>e.id===id);if(!x||!(m>=0&&m<=600))return false;if(m===0)S.log.splice(S.log.indexOf(x),1);else x.m=Math.round(m);if(justDone&&justDone.logId===id){justDone.m=x&&m?Math.round(m):0;justDone.long=false;if(!m)justDone.logId=null}save();return true}
+document.addEventListener('click',e=>{const t=e.target;
+  const ed=t.closest('[data-editlog]');if(ed){editingLog=ed.dataset.editlog;renderTime();const i=$('#leMin');if(i){i.focus();i.select()}}
+  if(t.closest('[data-logcancel]')){editingLog=null;renderTime()}
+  const ls=t.closest('[data-logsave]');if(ls){const x=(S.log||[]).find(e=>e.id===ls.dataset.logsave);const m=parseInt($('#leMin').value,10);
+    if(!(m>=1&&m<=600)){$('#leMin').style.borderColor='var(--rose)';$('#leMin').focus();return}
+    if(x){x.m=m;x.cls=$('#leCls').value;x.note=$('#leNote').value.trim();x.d=$('#leDay').value||x.d;x.edited=true}editingLog=null;save();renderAll();celebrate('Time updated.','var(--accent)')}
+  const fl=t.closest('[data-fixlog]');if(fl){const id=fl.dataset.fixlog;const x=(S.log||[]).find(e=>e.id===id);if(!x)return;
+    fl.outerHTML=`<span class="fixbox">Actual time: <input type="text" inputmode="numeric" value="${x.m}" data-fixin="${id}" aria-label="Actual minutes" style="width:4.5rem"> min <button class="btn small" data-fixsave="${id}">Save</button></span>`;
+    const i=document.querySelector(`[data-fixin="${id}"]`);if(i){i.focus();i.select()}}
+  const fs=t.closest('[data-fixsave]');if(fs){const id=fs.dataset.fixsave;const i=document.querySelector(`[data-fixin="${id}"]`);const m=parseInt(i?i.value:'',10);
+    if(!fixLog(id,m)){if(i){i.style.borderColor='var(--rose)';i.focus()}return}renderAll();renderRun();celebrate('Time updated to '+fmtMin(m)+'.','var(--accent)')}});
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter')return;if(t.dataset&&t.dataset.fixin){e.preventDefault();const b=document.querySelector(`[data-fixsave="${t.dataset.fixin}"]`);if(b)b.click()}
+  if(['leMin','leNote'].includes(t.id)){e.preventDefault();const b=document.querySelector('[data-logsave]');if(b)b.click()}});
 /* group Canvas class names under the class names used here */
 function clsGroup(name){if(!name)return 'Other';if(CLASSES().includes(name))return name;const low=name.toLowerCase();
   const c=COURSES.find(c=>{const keys=c.name.toLowerCase().split(/\s+/).filter(w=>w.length>2&&!/^(honors|ap|[ivx]+)$/.test(w)).map(w=>w.slice(0,4));return keys.length&&keys.every(k=>low.includes(k))});
@@ -1060,7 +1077,11 @@ function renderTime(){const L=S.log||[];const t=iso(today());const wk=iso(addDay
     ${L.length?`<div class="tgrid"><div><div class="tstats"><div><span class="big">${fmtMin(td)}</span><span class="sub">today</span></div><div><span class="big">${fmtMin(wm)}</span><span class="sub">this week</span></div></div>
     <div class="spark" aria-label="Minutes each of the last 7 days">${days.map(x=>`<div title="${dayName(x[0])}: ${x[1]} min"><i style="height:${Math.max(x[1]?8:2,Math.round(x[1]/dmx*100))}%"></i><span>${parse(x[0]).toLocaleDateString(undefined,{weekday:'narrow'})}</span></div>`).join('')}</div>
     ${rows.length?`<div class="sub" style="margin:.6rem 0 .3rem">This week by class</div>${rows.map(r=>`<div class="cbar"><span>${esc(r[0])}</span><b style="width:${Math.max(4,Math.round(r[1]/mx*100))}%"></b><em>${fmtMin(r[1])}</em></div>`).join('')}`:''}</div>
-    <div><div class="sub" style="margin-bottom:.3rem">Recent work</div><table class="logt"><tbody>${recent.map(x=>{const n=entryNote(x);return `<tr><td>${x.d===t?'Today':dayName(x.d)}</td><td>${esc(entryCls(x))}${n?`<span class="sub"> · ${esc(n)}</span>`:''}</td><td class="num">${fmtMin(x.m)}</td><td><button class="x" data-dellog="${x.id||''}" data-ix="${L.indexOf(x)}" aria-label="Delete this entry">×</button></td></tr>`}).join('')}</tbody></table>
+    <div><div class="sub" style="margin-bottom:.3rem">Recent work</div><table class="logt"><tbody>${recent.map(x=>{const n=entryNote(x);return `<tr><td>${x.d===t?'Today':dayName(x.d)}</td><td>${esc(entryCls(x))}${n?`<span class="sub"> · ${esc(n)}</span>`:''}</td><td class="num">${fmtMin(x.m)}</td><td class="nw"><button class="x" data-editlog="${x.id}" aria-label="Edit this entry">\u270e</button><button class="x" data-dellog="${x.id||''}" data-ix="${L.indexOf(x)}" aria-label="Delete this entry">×</button></td></tr>${editingLog===x.id?`<tr class="logedit"><td colspan="4"><div class="row"><label class="vh" for="leMin">Minutes</label><input type="text" inputmode="numeric" id="leMin" value="${x.m}" style="width:5.5rem"> <span class="sub">min</span>
+      <label class="vh" for="leCls">Class</label><select id="leCls" style="width:auto">${CLASSES().map(c=>`<option ${c===entryCls(x)?'selected':''}>${esc(c)}</option>`).join('')}</select>
+      <label class="vh" for="leNote">What you worked on</label><input type="text" id="leNote" value="${esc(entryNote(x))}" placeholder="What you worked on (optional)" style="flex:1;min-width:10rem">
+      <label class="vh" for="leDay">Day</label><input type="date" id="leDay" value="${x.d}" style="width:auto">
+      <button class="btn small" data-logsave="${x.id}">Save</button><button class="icon" data-logcancel>Cancel</button></div></td></tr>`:''}`}).join('')}</tbody></table>
     ${L.length>8?`<button class="icon" id="logMore" style="padding-left:0;color:var(--accent)">${showAllLog?'Show less':'Show all '+L.length}</button>`:''}</div></div>`
     :'<p class="sub">Nothing logged yet. Your time will show up here by day and by class.</p>'}
     <details style="border:0;background:none;margin:.6rem 0 0"><summary style="padding:.4rem 0;font-size:.95rem;color:var(--accent)">Forgot to start the timer? Add time</summary>
@@ -1529,7 +1550,7 @@ document.addEventListener('click',e=>{const t=e.target;
     if(k==='canvas'){const d=h.parentElement.querySelector('details');if(d)d.open=true}else{const d=h.parentElement.querySelector('details');if(d)d.open=true}
     h.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})},60)}});
 function renderAll(){renderStart();renderGoals();renderClasses();renderFree();renderFreeNote();renderTime();renderFocus();renderList();renderPlans();renderTodaySessions();renderDue();renderImport();renderStartChips()}
-seedMidterms();clearPast();renderAll();route();pullFeed(false);
+(S.log||[]).forEach(x=>{if(!x.id)x.id=uid()});seedMidterms();clearPast();renderAll();route();pullFeed(false);
 if(S.run&&Date.now()-S.run.start>12*3600e3){S.run=null;save()}
 renderRun();
 /* keep dates current if the page stays open overnight */
